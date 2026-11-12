@@ -4,6 +4,7 @@ import {
   GoogleAIBackend,
   InferenceMode,
   InferenceSource,
+  ThinkingLevel,
   type GenerativeModel,
   type Part,
 } from "firebase/ai";
@@ -51,7 +52,7 @@ function generationConfig() {
     responseMimeType: "application/json" as const,
     responseSchema: extractionSchema,
     maxOutputTokens: 1536,
-    thinkingConfig: { thinkingBudget: 0 },
+    thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
   };
 }
 
@@ -87,7 +88,7 @@ export function getFollowUpModel(): GenerativeModel {
       model: CLOUD_MODEL,
       generationConfig: {
         maxOutputTokens: 1024,
-        thinkingConfig: { thinkingBudget: 0 },
+        thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
       },
     },
   });

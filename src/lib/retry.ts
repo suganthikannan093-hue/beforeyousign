@@ -1,14 +1,22 @@
 import { summariseError } from "./promptApi";
 
-const RETRYABLE =
-  /\b(500|503|429|high demand|resource.?exhausted|unavailable|overloaded|try again later|fetch-error|internal|deadline exceeded|temporarily)\b/i;
-
+/**
+ * Retry only capacity / transient cloud failures. Never retry App Check,
+ * auth, or client 400s (including "invalid argument" and generic
+ * Firebase "AI/fetch-error" wrappers around those).
+ */
 export function isRetryableError(err: unknown): boolean {
   const msg = summariseError(err);
-  if (/app.?check|403|unauthenticated|attestation|recaptcha/i.test(msg)) {
+  if (
+    /app.?check|403|unauthenticated|attestation|recaptcha|invalid argument|INVALID_ARGUMENT|\b400\b|\b401\b|\b404\b/i.test(
+      msg,
+    )
+  ) {
     return false;
   }
-  return RETRYABLE.test(msg);
+  return /\b(500|503|429|high demand|resource.?exhausted|unavailable|overloaded|try again later|internal|deadline exceeded|temporarily)\b/i.test(
+    msg,
+  );
 }
 
 export async function withRetry<T>(
@@ -31,10 +39,11 @@ export async function withRetry<T>(
     } catch (err) {
       last = err;
       if (!isRetryableError(err) || attempt === max) throw err;
-      const delayMs = Math.min(1000 * 2 ** (attempt - 1), 8000) +
+      const delayMs =
+        Math.min(1000 * 2 ** (attempt - 1), 8000) +
         Math.floor(Math.random() * 250);
       opts.onRetry?.({ attempt, max, delayMs, error: err });
-      await new Promise((r) => setTimeout(r, delayMs));
+      await new Promise((res) => setTimeout(res, delayMs));
     }
   }
   throw last;

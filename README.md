@@ -64,8 +64,9 @@ Cloud reliability: 500, 503 and 429 “high demand” errors retry with exponent
 backoff (up to four attempts) and a friendly “the cloud is busy” state. App
 Check / 403 failures are **not** retried. Streaming
 (`generateContentStream`) shows partial risk flags as they arrive.
-`maxOutputTokens` is 1536; Gemini 3 thinking is disabled
-(`thinkingBudget: 0`) so the model answers faster. The cloud model is
+`maxOutputTokens` is 1536. For `gemini-3.5-flash-lite`, thinking is set to
+`thinkingLevel: MINIMAL` (this model's default, and the lowest-latency
+option). `thinkingBudget: 0` is **not** supported on Flash-Lite and returns HTTP 400. The cloud model is
 `gemini-3.5-flash-lite`, the documented default and the “high-volume,
 cost-sensitive” Gemini 3 workhorse — faster for this structured task than
 `gemini-3.8-flash`. See [Firebase AI Logic models](https://firebase.google.com/docs/ai-logic/models).
@@ -174,7 +175,7 @@ All inference goes through Firebase AI Logic. No other model APIs are used.
 ```ts
 import {
   getAI, getGenerativeModel, GoogleAIBackend,
-  InferenceMode, InferenceSource, Schema,
+  InferenceMode, InferenceSource, Schema, ThinkingLevel,
 } from "firebase/ai";
 
 const ai = getAI(firebaseApp, { backend: new GoogleAIBackend() });
@@ -186,7 +187,7 @@ const model = getGenerativeModel(ai, {
       responseMimeType: "application/json",
       responseSchema: extractionSchema,
       maxOutputTokens: 1536,
-      thinkingConfig: { thinkingBudget: 0 },
+      thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
     },
   },
   onDeviceParams: {
