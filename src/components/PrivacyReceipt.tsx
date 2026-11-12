@@ -65,7 +65,7 @@ export function PrivacyReceipt({
         <button type="button" className="secondary" onClick={onClose} disabled={busy}>
           Cancel
         </button>
-        <button type="button" onClick={onApprove} disabled={busy}>
+        <button type="button" data-testid="approve-cloud" onClick={onApprove} disabled={busy}>
           {busy ? (
             <>
               <span className="spinner" aria-hidden="true" />

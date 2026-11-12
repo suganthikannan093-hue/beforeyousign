@@ -3,6 +3,7 @@ import { InferenceMode } from "firebase/ai";
 import { SourceBadge } from "../components/SourceBadge";
 import { PrivacyReceipt } from "../components/PrivacyReceipt";
 import { Disclaimer } from "../components/Disclaimer";
+import { ProgressStatus } from "../components/ProgressStatus";
 import { SAMPLES, type SampleDoc } from "../lib/samples";
 import { appCheckStatus } from "../firebase/app";
 import { CLOUD_MODEL } from "../firebase/config";
@@ -16,7 +17,7 @@ import {
   type PromptApiStatus,
 } from "../lib/promptApi";
 import { pretty } from "../lib/redaction";
-import type { ExtractionRun } from "../lib/types";
+import type { ExtractionRun, ProgressEvent } from "../lib/types";
 
 type ModeChoice =
   | typeof InferenceMode.ONLY_ON_DEVICE
@@ -27,6 +28,7 @@ interface RunRow {
   sample: SampleDoc;
   run: ExtractionRun | null;
   busy: boolean;
+  event: ProgressEvent | null;
 }
 
 const MODE_HELP: Record<ModeChoice, string> = {
@@ -35,7 +37,7 @@ const MODE_HELP: Record<ModeChoice, string> = {
   [InferenceMode.PREFER_ON_DEVICE]:
     "Uses Nano when it is ready; otherwise falls back to the cloud and the image is sent. Approve the receipt first if you are not sure.",
   [InferenceMode.ONLY_IN_CLOUD]:
-    "Always uses Firebase AI Logic in the cloud (Gemini Developer API). The image is sent. A privacy receipt is required.",
+    "Always uses Firebase AI Logic in the cloud (Gemini Developer API). A compressed JPEG is sent. A privacy receipt is required. 500/503/429 errors retry automatically.",
 };
 
 export function NanoTest() {
@@ -45,7 +47,7 @@ export function NanoTest() {
   const [initError, setInitError] = useState<string | null>(null);
   const [mode, setMode] = useState<ModeChoice>(InferenceMode.ONLY_ON_DEVICE);
   const [rows, setRows] = useState<RunRow[]>(() =>
-    SAMPLES.map((sample) => ({ sample, run: null, busy: false })),
+    SAMPLES.map((sample) => ({ sample, run: null, busy: false, event: null })),
   );
   const [batchBusy, setBatchBusy] = useState(false);
   const [pendingCloud, setPendingCloud] = useState<
@@ -100,14 +102,26 @@ export function NanoTest() {
     for (const sample of samples) {
       setRows((prev) =>
         prev.map((r) =>
-          r.sample.id === sample.id ? { ...r, busy: true } : r,
+          r.sample.id === sample.id
+            ? { ...r, busy: true, event: null, run: null }
+            : r,
         ),
       );
       try {
-        const run = await extractFromUrl(sample.file, next, sample.mimeType);
+        const run = await extractFromUrl(sample.file, next, sample.mimeType, {
+          onProgress: (event) => {
+            setRows((prev) =>
+              prev.map((r) =>
+                r.sample.id === sample.id ? { ...r, event } : r,
+              ),
+            );
+          },
+        });
         setRows((prev) =>
           prev.map((r) =>
-            r.sample.id === sample.id ? { sample, run, busy: false } : r,
+            r.sample.id === sample.id
+              ? { sample, run, busy: false, event: null }
+              : r,
           ),
         );
       } catch (err) {
@@ -117,6 +131,7 @@ export function NanoTest() {
               ? {
                   sample,
                   busy: false,
+                  event: null,
                   run: {
                     extraction: null,
                     rawText: "",
@@ -125,6 +140,9 @@ export function NanoTest() {
                     mode: next,
                     error: summariseError(err),
                     imageLeftDevice: false,
+                    attempts: 0,
+                    bytesIn: 0,
+                    bytesOut: 0,
                   },
                 }
               : r,
@@ -139,8 +157,8 @@ export function NanoTest() {
     ? {
         notice:
           pendingCloud.mode === InferenceMode.ONLY_IN_CLOUD
-            ? "You are about to send fictional sample page image(s) to Firebase AI Logic (Gemini Developer API) in the cloud."
-            : "If the on-device model is not available, the fictional sample page image will be sent to Firebase AI Logic in the cloud.",
+            ? "You are about to send a compressed JPEG of a fictional sample page to Firebase AI Logic (Gemini Developer API) in the cloud."
+            : "If the on-device model is not available, a compressed JPEG of the fictional sample will be sent to Firebase AI Logic in the cloud.",
         samples: pendingCloud.samples.map((s) => ({
           id: s.id,
           title: s.title,
@@ -155,14 +173,16 @@ export function NanoTest() {
 
   return (
     <div className="wrap">
-      <p className="kicker">Phase 1 · Gemini Nano accuracy test</p>
+      <p className="kicker">Latency lab · Gemini Nano and cloud</p>
       <h1 className="page-title">On-device extraction test</h1>
       <p className="muted" style={{ maxWidth: "42em", marginTop: 0 }}>
         This page checks whether Chrome's Prompt API is available, downloads
         the on-device model after a click, and runs structured extraction on
         six fictional document pages — including a photographed and a scanned
         variant. Every result shows the Firebase{" "}
-        <code>inferenceSource</code> and the wall-clock latency.
+        <code>inferenceSource</code>, wall-clock latency, retry attempts, and
+        compressed bytes. Cloud calls retry automatically on 500, 503 and 429
+        “high demand” errors.
       </p>
 
       <div className="nano-layout" style={{ marginTop: 22 }}>
@@ -277,7 +297,7 @@ export function NanoTest() {
         </aside>
 
         <div className="run-grid">
-          {rows.map(({ sample, run, busy }) => (
+          {rows.map(({ sample, run, busy, event }) => (
             <article key={sample.id} className="run-result">
               <header>
                 <div>
@@ -309,22 +329,29 @@ export function NanoTest() {
                 <img src={sample.file} alt="" />
                 <div>
                   {busy && (
-                    <div className="status-banner info" style={{ margin: 12 }}>
-                      <span className="spinner" aria-hidden="true" />
-                      Extracting…
+                    <div style={{ margin: 12 }}>
+                      <ProgressStatus
+                        event={event}
+                        busy={busy}
+                        label="Extracting…"
+                        partial={event?.stage === "stream" ? event.partial : null}
+                      />
                     </div>
                   )}
                   {run?.error && (
                     <div className="status-banner err" style={{ margin: 12 }}>
                       {run.error}
-                      <div className="muted">Latency {run.latencyMs} ms · mode {run.mode}</div>
+                      <div className="muted">
+                        Latency {run.latencyMs} ms · mode {run.mode}
+                        {run.attempts ? ` · ${run.attempts} attempt${run.attempts === 1 ? "" : "s"}` : ""}
+                      </div>
                     </div>
                   )}
                   {run && !run.error && (
                     <>
                       {run.imageLeftDevice && (
                         <div className="status-banner warn" style={{ margin: 12 }}>
-                          Cloud path: the fictional sample image left this device.
+                          Cloud path: a compressed JPEG of this fictional sample left this device.
                         </div>
                       )}
                       <pre className="json-view">
@@ -333,6 +360,9 @@ export function NanoTest() {
                               inferenceSource: run.inferenceSource,
                               latencyMs: run.latencyMs,
                               mode: run.mode,
+                              attempts: run.attempts,
+                              bytesIn: run.bytesIn,
+                              bytesOut: run.bytesOut,
                               extraction: run.extraction,
                             })
                           : run.rawText || "(empty response)"}
@@ -357,7 +387,7 @@ export function NanoTest() {
       <PrivacyReceipt
         open={pendingCloud != null}
         title="Cloud path — review before sending"
-        description="These pages are fictional samples with invented names. Approving will send the page image to Firebase AI Logic (Gemini Developer API) under the selected inference mode."
+        description="These pages are fictional samples with invented names. Approving will send a compressed page image to Firebase AI Logic (Gemini Developer API) under the selected inference mode."
         payload={pendingPayload}
         sendingImage
         approveLabel="Approve and run"

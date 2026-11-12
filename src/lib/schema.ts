@@ -1,18 +1,16 @@
 import { Schema } from "firebase/ai";
 
 /**
- * Shared structured-output schema. Passed both as
- * inCloudParams.generationConfig.responseSchema and as
- * onDeviceParams.promptOptions.responseConstraint.
+ * Compact structured-output schema. Short property names and minimal
+ * descriptions keep both the prompt and the model's reply small, which
+ * cuts cloud latency. Used as inCloudParams.generationConfig.responseSchema
+ * and as onDeviceParams.promptOptions.responseConstraint.
  *
  * Docs: https://firebase.google.com/docs/ai-logic/hybrid/web/generate-structured-output
  */
 export const extractionSchema = Schema.object({
-  description:
-    "Structured extraction of a single page of a contract or form.",
   properties: {
     documentType: Schema.enumString({
-      description: "Best-fit type of the document.",
       enum: [
         "rental_agreement",
         "job_offer",
@@ -21,37 +19,25 @@ export const extractionSchema = Schema.object({
         "other",
       ],
     }),
-    title: Schema.string({
-      description: "Document title or heading as written.",
-    }),
+    title: Schema.string(),
     parties: Schema.array({
-      description: "People or organisations named, with their role.",
       items: Schema.object({
         properties: {
-          role: Schema.string({
-            description:
-              "Role such as licensor, licensee, employer, employee, lender, borrower, institution, student.",
-          }),
+          role: Schema.string(),
           name: Schema.string(),
         },
       }),
     }),
     amounts: Schema.array({
-      description: "Money figures: rent, deposit, salary, fees, penalties, EMIs.",
       items: Schema.object({
         properties: {
           label: Schema.string(),
-          value: Schema.string({
-            description: "Amount as written, including the numeral.",
-          }),
-          currency: Schema.string({
-            description: "Currency symbol or code, e.g. INR or ₹.",
-          }),
+          value: Schema.string(),
+          currency: Schema.string(),
         },
       }),
     }),
     dates: Schema.array({
-      description: "Important dates: start, end, joining, due, withdrawal deadline.",
       items: Schema.object({
         properties: {
           label: Schema.string(),
@@ -59,72 +45,58 @@ export const extractionSchema = Schema.object({
         },
       }),
     }),
-    noticePeriod: Schema.string({
-      description:
-        "Notice required to leave or terminate, or empty string if not stated.",
-    }),
-    lockInPeriod: Schema.string({
-      description:
-        "Lock-in, service-bond or mandatory stay period, or empty string if not stated.",
-    }),
-    penalties: Schema.array({
-      description: "Fees, forfeitures, liquidated damages, penal interest.",
+    deadlines: Schema.array({
       items: Schema.object({
         properties: {
-          trigger: Schema.string({
-            description: "What causes the penalty.",
+          kind: Schema.enumString({
+            enum: [
+              "notice",
+              "rent_due",
+              "refund_cutoff",
+              "lock_in_end",
+              "joining",
+              "payment_due",
+              "other",
+            ],
           }),
-          consequence: Schema.string({
-            description: "What the person has to pay or lose.",
-          }),
+          label: Schema.string(),
+          dateText: Schema.string(),
+          isoDate: Schema.string(),
+        },
+      }),
+    }),
+    noticePeriod: Schema.string(),
+    lockInPeriod: Schema.string(),
+    penalties: Schema.array({
+      items: Schema.object({
+        properties: {
+          trigger: Schema.string(),
+          consequence: Schema.string(),
         },
       }),
     }),
     riskFlags: Schema.array({
-      description:
-        "The most important things a person should know before signing, in everyday language.",
       items: Schema.object({
         properties: {
           severity: Schema.enumString({
             enum: ["high", "medium", "low", "info"],
           }),
-          headline: Schema.string({
-            description: "A short label, a few words.",
-          }),
-          plainLanguage: Schema.string({
-            description:
-              "One or two sentences as if explaining to a friend. Example: 'Leaving before 11 months costs your full deposit.'",
-          }),
-          clauseHint: Schema.string({
-            description: "Clause number or heading if visible, else empty.",
-          }),
+          headline: Schema.string(),
+          plainLanguage: Schema.string(),
+          clauseHint: Schema.string(),
         },
       }),
     }),
-    summary: Schema.string({
-      description: "Three or four sentence overview of the page.",
-    }),
-    redactedPreview: Schema.string({
-      description:
-        "The same overview with personal names, addresses, phone numbers, emails, account or identity numbers replaced by placeholders such as [LICENSEE], [ADDRESS], [ACCOUNT].",
-    }),
+    summary: Schema.string(),
+    redactedPreview: Schema.string(),
     piiFound: Schema.array({
-      description:
-        "Types of personal data seen on the page. Never repeat the actual values, only the type and the placeholder used.",
       items: Schema.object({
         properties: {
-          type: Schema.string({
-            description:
-              "For example person_name, address, phone, email, account_number, government_id.",
-          }),
-          redactedAs: Schema.string({
-            description: "Placeholder used, for example [LICENSEE].",
-          }),
+          type: Schema.string(),
+          redactedAs: Schema.string(),
         },
       }),
     }),
-    jurisdiction: Schema.string({
-      description: "Governing law or place named, or empty string.",
-    }),
+    jurisdiction: Schema.string(),
   },
 });

@@ -1,5 +1,6 @@
 import { useRef, useState, type DragEvent } from "react";
-import { ACCEPTED_IMAGES } from "../lib/files";
+
+const ACCEPT = "image/jpeg,image/png,image/jpg,application/pdf";
 
 export function UploadZone({
   onFile,
@@ -34,11 +35,12 @@ export function UploadZone({
       onDrop={onDrop}
     >
       <p style={{ margin: 0, fontWeight: 650 }}>
-        Photograph or upload one page (JPEG or PNG)
+        Photograph or upload a page, or a PDF (JPEG, PNG, or PDF)
       </p>
       <p className="muted" style={{ margin: "6px 0 0" }}>
-        The first reading tries to run on this device. Multi-page PDFs need the
-        cloud path, after you approve a redacted preview.
+        The first reading tries to run on this device. A multi-page PDF goes
+        to the cloud only after you approve a redacted preview — and after an
+        on-device pass, when Nano is available.
       </p>
       <div className="upload-actions">
         <button
@@ -46,7 +48,7 @@ export function UploadZone({
           onClick={() => inputRef.current?.click()}
           disabled={disabled}
         >
-          Choose a page
+          Choose a page or PDF
         </button>
         <button
           type="button"
@@ -60,7 +62,7 @@ export function UploadZone({
       <input
         ref={inputRef}
         type="file"
-        accept={ACCEPTED_IMAGES}
+        accept={ACCEPT}
         hidden
         onChange={(e) => {
           take(e.target.files);
@@ -70,7 +72,7 @@ export function UploadZone({
       <input
         ref={cameraRef}
         type="file"
-        accept={ACCEPTED_IMAGES}
+        accept="image/jpeg,image/png,image/jpg"
         capture="environment"
         hidden
         onChange={(e) => {

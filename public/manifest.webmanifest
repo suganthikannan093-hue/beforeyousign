@@ -1,0 +1,13 @@
+{
+  "name": "BeforeYouSign",
+  "short_name": "BeforeYouSign",
+  "description": "Read a rental, job offer, loan or admission form before you sign or pay. The first reading stays on your device.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3ece0",
+  "theme_color": "#8d2b1e",
+  "lang": "en",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

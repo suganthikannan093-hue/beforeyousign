@@ -4,26 +4,93 @@ A private “read this before you sign or pay” web app, built for the
 [#BuildHybridAI 2026](https://firebasehybridaihackathon.devpost.com) contest.
 
 Photograph one page of a rental agreement, a job offer with a service bond, a
-loan sanction or an admission form. The first reading runs **on this device**
-(Chrome’s Gemini Nano, through Firebase AI Logic). A deeper explanation, a
-follow-up question, a translation, or a multi-page PDF goes to the **cloud
-only after you approve a redacted preview**.
+loan sanction or an admission form — or drop in a PDF. The first reading runs
+**on this device** (Chrome’s Gemini Nano, through Firebase AI Logic). A deeper
+explanation, a follow-up question, a Hindi or Tamil translation, or a
+multi-page PDF goes to the **cloud only after you approve a redacted
+preview**.
 
 This is **not legal advice**. The bundled sample documents are fictional:
 every name, address, bank, college and company is invented, and each page is
 watermarked.
 
-## What Phase 1 includes
+**Live:** [https://beforeyousign-silk.vercel.app](https://beforeyousign-silk.vercel.app)
+· also [https://beforeyousign-suganthikannan093.vercel.app](https://beforeyousign-suganthikannan093.vercel.app)
 
-- Vite + React + TypeScript app with Firebase JS SDK 13.3.0 (hybrid inference
+## Architecture
+
+All inference — on-device and cloud — goes through **Firebase AI Logic**.
+No other model APIs are used. Cloud calls are gated by **Firebase App Check**
+(reCAPTCHA Enterprise). The original page is never uploaded until the user
+approves a privacy receipt; follow-ups send only a redacted JSON summary.
+
+```mermaid
+flowchart TB
+  subgraph device ["This device (the browser)"]
+    Upload["Photo, PDF, or fictional sample"]
+    Nano["Gemini Nano\nvia Firebase AI Logic\nONLY_ON_DEVICE"]
+    Redact["Client-side PII scrub\n+ shortened JSON schema"]
+    Compress["Downscale + JPEG compress"]
+    Receipt["Privacy receipt\n(what would leave this device)"]
+    Wallet["IndexedDB document wallet\n+ .ics calendar dates"]
+  end
+  subgraph cloud ["Cloud — only after approval"]
+    AC["App Check\nreCAPTCHA Enterprise"]
+    AI["Firebase AI Logic\ngemini-3.5-flash-lite\nGemini Developer API"]
+  end
+  Upload --> Nano
+  Upload --> Compress
+  Nano -->|success| Wallet
+  Nano -->|unavailable or follow-up| Redact
+  Compress --> Receipt
+  Redact --> Receipt
+  Receipt -->|user approves| AC --> AI
+  AI -->|"structured JSON, streamed\nQ&A, Hindi / Tamil"| Wallet
+```
+
+### On-device vs cloud task split
+
+| Task | Where it runs | What is sent |
+| --- | --- | --- |
+| First reading of a photographed page | **On-device first** (`ONLY_ON_DEVICE`). Cloud only after a receipt if Nano is not available. | On-device: nothing leaves. Cloud fallback: a compressed JPEG (max edge 832 px, quality 0.7). |
+| Born-digital PDF (selectable text) | Text is extracted and PII-scrubbed **on this device** with pdf.js. The first reading tries Nano on that redacted text. | Cloud (after receipt): **redacted text only**. Page images stay in the browser. |
+| Scanned / image-only PDF | Each page is rendered and compressed in the browser. On-device pass first, page by page. | Cloud (after an explicit receipt): **N compressed page images** and their total size, listed on the receipt. The original PDF stays here. |
+| Follow-up Q&A (“What if I leave after 6 months?”) | Cloud only, after a receipt. | Redacted JSON summary. The original page is never re-sent. |
+| Hindi / Tamil translation | Cloud only, after a receipt. | The same redacted JSON. |
+| Saved readings and upcoming dates | IndexedDB on this computer. `.ics` files are generated locally. | Nothing. |
+| Offline | On-device reading still works if Nano is already on this computer. Cloud controls are disabled. The header shows an offline pill. | Nothing. |
+
+Cloud reliability: 500, 503 and 429 “high demand” errors retry with exponential
+backoff (up to four attempts) and a friendly “the cloud is busy” state. App
+Check / 403 failures are **not** retried. Streaming
+(`generateContentStream`) shows partial risk flags as they arrive.
+`maxOutputTokens` is 1536; Gemini 3 thinking is disabled
+(`thinkingBudget: 0`) so the model answers faster. The cloud model is
+`gemini-3.5-flash-lite`, the documented default and the “high-volume,
+cost-sensitive” Gemini 3 workhorse — faster for this structured task than
+`gemini-3.8-flash`. See [Firebase AI Logic models](https://firebase.google.com/docs/ai-logic/models).
+
+## What this app includes
+
+- Vite + React + TypeScript with Firebase JS SDK 13.3.0 (hybrid inference
   requires **≥ 12.5.0**).
-- Home: upload or camera, results cards, privacy-receipt modal, on-device vs
-  cloud badge with latency.
+- Home: upload or camera (JPEG, PNG, PDF), onboarding card (on-device privacy,
+  Chrome flag, model download), on-device-first reading, privacy-receipt modal,
+  progressive results, retry UI, results cards, upcoming dates with **Add to
+  calendar** (`.ics`), follow-up Q&A and Hindi/Tamil translation, a clear
+  **Not legal advice** disclaimer.
+- A local **document wallet** (`/wallet`) in IndexedDB: saved extractions,
+  upcoming notice / rent-due / refund-cutoff dates, `.ics` download, delete
+  from this device.
 - `/nano-test`: Prompt API availability, model-download button with progress,
-  six bundled samples, JSON + `inferenceSource` + latency per sample, and a
-  cloud path behind the privacy receipt.
+  six bundled samples, JSON + `inferenceSource` + latency + attempts +
+  compressed bytes per sample, cloud path behind the privacy receipt. Selectors
+  used by the headless check (`Inference mode`, **Run**, **Approve and run**,
+  `.json-view`, `.status-banner.err`) are kept stable.
 - Six fictional page images (four clean documents, one photographed-at-an-angle
   variant, one photocopier-style scan).
+- Offline indicator, offline-first on-device path, and a service worker that
+  caches the app shell only (never Firebase or Google API calls).
 
 ## Requirements
 
@@ -47,7 +114,8 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 and http://localhost:5173/nano-test.
+Open http://localhost:5173, http://localhost:5173/nano-test and
+http://localhost:5173/wallet.
 
 ```bash
 npm run build        # production build; must pass
@@ -55,9 +123,17 @@ npm run preview      # serve the production build
 npm run generate-samples   # regenerate public/samples (needs Chrome + Pillow)
 ```
 
+Create a gitignored `.env.local` with the public reCAPTCHA Enterprise **site**
+key (not the secret):
+
+```
+VITE_RECAPTCHA_SITE_KEY=your-site-key
+```
+
 The Firebase web config is public client configuration (the apiKey is a
 browser key). Do not commit a reCAPTCHA **secret**, an App Check debug token,
-or a `.env` file.
+or a `.env` file. The production and preview Vercel projects already have
+`VITE_RECAPTCHA_SITE_KEY` set.
 
 ## How a browser operator should run the Nano test
 
@@ -81,10 +157,11 @@ or a `.env` file.
 7. Leave the mode on **ONLY_ON_DEVICE** and click **Run all six samples**.
    Each card should show an **On-device** badge, a latency in milliseconds,
    and the extracted JSON (document type, amounts, dates, lock-in, penalties,
-   plain-language risk flags).
+   plain-language risk flags, deadlines).
 8. Optionally switch to **ONLY_IN_CLOUD**, approve the privacy receipt, and
-   run again to compare the cloud fallback. Use **PREFER_ON_DEVICE** to
-   confirm that the SDK falls back if Nano is not ready.
+   run again to compare the cloud fallback. 500/503/429 “high demand” errors
+   retry automatically. Use **PREFER_ON_DEVICE** to confirm that the SDK
+   falls back if Nano is not ready.
 
 The photographed rental (`rental-agreement-photo.jpg`) and the scanned loan
 (`loan-sanction-scan.jpg`) are the hard cases. Note any misread amounts,
@@ -108,6 +185,8 @@ const model = getGenerativeModel(ai, {
     generationConfig: {
       responseMimeType: "application/json",
       responseSchema: extractionSchema,
+      maxOutputTokens: 1536,
+      thinkingConfig: { thinkingBudget: 0 },
     },
   },
   onDeviceParams: {
@@ -122,40 +201,54 @@ const model = getGenerativeModel(ai, {
 // After a user click, and before generateContent():
 await model.initializeDeviceModel((fraction) => { /* 0–1 */ });
 
-const result = await model.generateContent([prompt, imagePart]);
-result.response.inferenceSource; // InferenceSource.ON_DEVICE ("on_device")
-                                 // or InferenceSource.IN_CLOUD ("in_cloud")
-result.response.text();
+const stream = await model.generateContentStream([prompt, imagePart]);
+for await (const chunk of stream.stream) {
+  chunk.text(); // progressive partial JSON
+}
+const result = await stream.response;
+result.inferenceSource; // InferenceSource.ON_DEVICE ("on_device")
+                        // or InferenceSource.IN_CLOUD ("in_cloud")
+result.text();
 ```
 
 Image parts follow the documented shape:
 
 ```ts
-{ type: "inlineData", inlineData: { data: base64, mimeType: "image/png" } }
+{ type: "inlineData", inlineData: { data: base64, mimeType: "image/jpeg" } }
 ```
 
 On-device supports JPEG and PNG only, a 9216-token limit, and single-turn
 text generation (no chat, no PDFs). PDFs and follow-up Q&A use
-`InferenceMode.ONLY_IN_CLOUD`.
+`InferenceMode.ONLY_IN_CLOUD` after the privacy receipt, or an on-device
+pass on rendered pages / redacted text when Nano is available.
 
 Documentation:
 
 - [Get started with hybrid inference (Web)](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started)
 - [Configuration options (`mode`, `onDeviceParams`, `inCloudParams`, `inferenceSource`)](https://firebase.google.com/docs/ai-logic/hybrid/web/configuration-options)
 - [Structured output](https://firebase.google.com/docs/ai-logic/hybrid/web/generate-structured-output)
+- [Models available via Firebase AI Logic](https://firebase.google.com/docs/ai-logic/models)
 - [App Check with reCAPTCHA Enterprise](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)
 - [App Check debug provider](https://firebase.google.com/docs/app-check/web/debug-provider)
 - [Prevent Gemini API abuse with App Check](https://firebase.google.com/docs/ai-logic/app-check)
 
-## App Check — exact console steps (not yet done)
+## App Check
 
-App Check is **already enforced** for Firebase AI Logic on this project, but
-the web app is **not yet registered** with a production attestation provider.
-Until that is done, **cloud** calls from a production deployment will be
-rejected. On-device calls are local and do not need App Check.
+App Check is **enforced** for Firebase AI Logic on project
+`beforeyousign-206d0`. The web app **BeforeYouSign Web** is registered with a
+score-based **reCAPTCHA Enterprise** site key. Allowed domains:
 
-Do this in the Google account that owns project `beforeyousign-206d0`. Do
-not add `localhost` as a reCAPTCHA domain.
+- `beforeyousign-silk.vercel.app`
+- `beforeyousign-suganthikannan093.vercel.app`
+
+`localhost` is **not** on that list (use a debug token instead — step E).
+The public site key is supplied at build time as `VITE_RECAPTCHA_SITE_KEY`
+(set on Vercel for Production and Preview, and in a gitignored `.env.local`
+for local production builds). It is not a secret; the **secret** key must
+never be committed.
+
+The console steps below are the record of how this was set up, and how to
+repeat it on a fresh project.
 
 ### A. Create a score-based reCAPTCHA Enterprise site key
 
@@ -168,7 +261,7 @@ not add `localhost` as a reCAPTCHA domain.
    - Display name: `BeforeYouSign Web`.
    - Platform type: **Website**.
    - Under domains, add the production host (for example
-     `beforeyousign.vercel.app`) and any preview host you will actually use.
+     `beforeyousign-silk.vercel.app`) and any preview host you will actually use.
      **Do not add `localhost`.**
    - Leave **Use checkbox challenge** **unchecked** (App Check requires a
      score-based key).
@@ -205,8 +298,8 @@ not add `localhost` as a reCAPTCHA domain.
 
    This is a public site key, not a secret, but it still should not be
    confused with the secret key.
-2. Rebuild and redeploy (`npm run build`, then Vercel). The same variable can
-   be set in the Vercel project as `VITE_RECAPTCHA_SITE_KEY` (Production and
+2. Rebuild and redeploy (`npm run build`, then Vercel). The same variable is
+   set in the Vercel project as `VITE_RECAPTCHA_SITE_KEY` (Production and
    Preview) so later deploys pick it up.
 3. After deploy, load the live site once and confirm cloud extraction on
    `/nano-test` (ONLY_IN_CLOUD, after the privacy receipt) returns JSON

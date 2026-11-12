@@ -12,36 +12,48 @@ import { CLOUD_MODEL } from "./config";
 import { extractionSchema } from "../lib/schema";
 import {
   EMPTY_EXTRACTION,
-  type Extraction,
   type ExtractionRun,
+  type FollowUpLang,
   type InferenceSourceLabel,
-  type RiskSeverity,
+  type ProgressEvent,
 } from "../lib/types";
 import { blobToInlinePart, fetchAsBlob } from "../lib/files";
+import { compressImageForModel } from "../lib/compress";
+import { coerceExtraction, parseJsonLoose } from "../lib/coerce";
+import { parsePartialExtraction } from "../lib/partialJson";
+import { withRetry } from "../lib/retry";
 import { summariseError } from "../lib/promptApi";
 
 /**
- * Gemini Developer API backend (Spark / no-billing). All inference — on-device
- * and cloud — goes through Firebase AI Logic. No other model APIs are used.
+ * Gemini Developer API backend. All inference — on-device and cloud — goes
+ * through Firebase AI Logic. No other model APIs are used.
+ *
+ * Cloud model is gemini-3.5-flash-lite, the documented default and the
+ * "high-volume, cost-sensitive" Gemini 3 workhorse (billing not required).
+ * Faster than gemini-3.8-flash for this structured-extraction task.
  *
  * Docs verified 12 Nov 2026:
  *   https://firebase.google.com/docs/ai-logic/hybrid/web/get-started
  *   https://firebase.google.com/docs/ai-logic/hybrid/web/configuration-options
  *   https://firebase.google.com/docs/ai-logic/hybrid/web/generate-structured-output
+ *   https://firebase.google.com/docs/ai-logic/models
  */
 export const ai = getAI(firebaseApp, { backend: new GoogleAIBackend() });
 
-export const EXTRACTION_PROMPT = `You are BeforeYouSign, a privacy-first reader of contracts and forms. You are not a lawyer and must not give legal advice.
-
-Read the single page in the image. Extract only what is visibly written. If a field is not on the page, use an empty string or an empty array.
-
-Explain every important risk in plain, everyday language, as if talking to someone about to sign. Example: "Leaving before 11 months costs your full deposit."
-
-The page may be a fictional sample, a photo taken at an angle, or a scan. Treat the text as a real contract for extraction purposes. Return JSON that matches the given schema. In redactedPreview and piiFound, never repeat personal names, addresses, phone numbers, emails or identity numbers — replace them with placeholders.`;
+export const EXTRACTION_PROMPT = `You are BeforeYouSign. You are not a lawyer. Extract one contract or form page. Use only visible text. Empty string or array if a field is missing. Write every risk in plain everyday language, e.g. "Leaving before 11 months costs your full deposit." In redactedPreview and piiFound, replace names, addresses, phones, emails and IDs with placeholders. For deadlines, set isoDate to YYYY-MM-DD when a calendar date is written; otherwise leave isoDate empty. Recurring dues (rent on the 5th) use kind rent_due and describe the recurrence in dateText.`;
 
 export const FOLLOWUP_PROMPT = `You are BeforeYouSign. You are not a lawyer. Using only the redacted contract summary you are given, answer the user's question in plain language. If something is unclear or missing, say so. Never ask for the original document or for personal details. End with the sentence "This is not legal advice."`;
 
 const modelCache = new Map<InferenceMode, GenerativeModel>();
+
+function generationConfig() {
+  return {
+    responseMimeType: "application/json" as const,
+    responseSchema: extractionSchema,
+    maxOutputTokens: 1536,
+    thinkingConfig: { thinkingBudget: 0 },
+  };
+}
 
 export function getExtractionModel(mode: InferenceMode): GenerativeModel {
   const cached = modelCache.get(mode);
@@ -51,11 +63,7 @@ export function getExtractionModel(mode: InferenceMode): GenerativeModel {
     mode,
     inCloudParams: {
       model: CLOUD_MODEL,
-      generationConfig: {
-        responseMimeType: "application/json",
-        responseSchema: extractionSchema,
-        temperature: 0.2,
-      },
+      generationConfig: generationConfig(),
     },
     onDeviceParams: {
       promptOptions: { responseConstraint: extractionSchema },
@@ -77,7 +85,10 @@ export function getFollowUpModel(): GenerativeModel {
     mode: InferenceMode.ONLY_IN_CLOUD,
     inCloudParams: {
       model: CLOUD_MODEL,
-      generationConfig: { temperature: 0.3 },
+      generationConfig: {
+        maxOutputTokens: 1024,
+        thinkingConfig: { thinkingBudget: 0 },
+      },
     },
   });
 }
@@ -103,8 +114,6 @@ export function initializeOnDevice(
         throw err;
       });
   } else if (onProgress) {
-    // A download is already in flight; the SDK only accepts one monitor.
-    // Surface an indeterminate state to the UI.
     onProgress(-1);
   }
   return deviceInit;
@@ -118,95 +127,6 @@ export function normalizeSource(raw: unknown): InferenceSourceLabel {
     return "in_cloud";
   }
   return "unknown";
-}
-
-function parseJson(raw: string): unknown {
-  const trimmed = raw.trim();
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-    if (fenced) {
-      return JSON.parse(fenced[1].trim());
-    }
-    const start = trimmed.indexOf("{");
-    const end = trimmed.lastIndexOf("}");
-    if (start >= 0 && end > start) {
-      return JSON.parse(trimmed.slice(start, end + 1));
-    }
-    throw new Error("The model did not return valid JSON.");
-  }
-}
-
-function asString(value: unknown): string {
-  return typeof value === "string" ? value : value == null ? "" : String(value);
-}
-
-function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
-
-function asSeverity(value: unknown): RiskSeverity {
-  return value === "high" || value === "medium" || value === "low" || value === "info"
-    ? value
-    : "info";
-}
-
-function asDocType(value: unknown): Extraction["documentType"] {
-  return value === "rental_agreement" ||
-    value === "job_offer" ||
-    value === "loan_sanction" ||
-    value === "admission_form" ||
-    value === "other"
-    ? value
-    : "other";
-}
-
-export function coerceExtraction(input: unknown): Extraction {
-  if (!input || typeof input !== "object") return { ...EMPTY_EXTRACTION };
-  const o = input as Record<string, unknown>;
-  return {
-    documentType: asDocType(o.documentType),
-    title: asString(o.title),
-    parties: asArray(o.parties).map((p) => {
-      const x = (p ?? {}) as Record<string, unknown>;
-      return { role: asString(x.role), name: asString(x.name) };
-    }),
-    amounts: asArray(o.amounts).map((p) => {
-      const x = (p ?? {}) as Record<string, unknown>;
-      return {
-        label: asString(x.label),
-        value: asString(x.value),
-        currency: asString(x.currency) || "INR",
-      };
-    }),
-    dates: asArray(o.dates).map((p) => {
-      const x = (p ?? {}) as Record<string, unknown>;
-      return { label: asString(x.label), value: asString(x.value) };
-    }),
-    noticePeriod: asString(o.noticePeriod),
-    lockInPeriod: asString(o.lockInPeriod),
-    penalties: asArray(o.penalties).map((p) => {
-      const x = (p ?? {}) as Record<string, unknown>;
-      return { trigger: asString(x.trigger), consequence: asString(x.consequence) };
-    }),
-    riskFlags: asArray(o.riskFlags).map((p) => {
-      const x = (p ?? {}) as Record<string, unknown>;
-      return {
-        severity: asSeverity(x.severity),
-        headline: asString(x.headline),
-        plainLanguage: asString(x.plainLanguage),
-        clauseHint: asString(x.clauseHint),
-      };
-    }),
-    summary: asString(o.summary),
-    redactedPreview: asString(o.redactedPreview),
-    piiFound: asArray(o.piiFound).map((p) => {
-      const x = (p ?? {}) as Record<string, unknown>;
-      return { type: asString(x.type), redactedAs: asString(x.redactedAs) };
-    }),
-    jurisdiction: asString(o.jurisdiction),
-  };
 }
 
 function explainAiError(err: unknown): string {
@@ -232,26 +152,120 @@ function explainAiError(err: unknown): string {
       " Enable the Chrome flag, initialise the model, or run in the cloud after approving the privacy receipt."
     );
   }
+  if (/\b(500|503|429|high demand|overloaded|try again later)\b/i.test(message)) {
+    return (
+      "The cloud model is busy right now. " +
+      message +
+      " BeforeYouSign will retry automatically; if it still fails, wait a moment and try again."
+    );
+  }
   return message;
+}
+
+export { explainAiError };
+
+interface ExtractOpts {
+  mode: InferenceMode;
+  mimeType?: string;
+  onProgress?: (event: ProgressEvent) => void;
+  /** Skip compression (already compressed). */
+  alreadyCompressed?: boolean;
+  /** Prefer streaming for progressive UI. Defaults to true for cloud modes. */
+  stream?: boolean;
+}
+
+async function runOnce(
+  part: Part,
+  mode: InferenceMode,
+  useStream: boolean,
+  onProgress?: (event: ProgressEvent) => void,
+): Promise<{ rawText: string; inferenceSource: InferenceSourceLabel }> {
+  const model = getExtractionModel(mode);
+  if (!useStream) {
+    const result = await model.generateContent([EXTRACTION_PROMPT, part]);
+    return {
+      rawText: result.response.text(),
+      inferenceSource: normalizeSource(result.response.inferenceSource),
+    };
+  }
+  const stream = await model.generateContentStream([EXTRACTION_PROMPT, part]);
+  let rawText = "";
+  for await (const chunk of stream.stream) {
+    rawText += chunk.text();
+    onProgress?.({
+      stage: "stream",
+      raw: rawText,
+      partial: parsePartialExtraction(rawText),
+    });
+  }
+  const final = await stream.response;
+  const finalText = final.text() || rawText;
+  return {
+    rawText: finalText,
+    inferenceSource: normalizeSource(final.inferenceSource),
+  };
 }
 
 export async function extractFromBlob(
   blob: Blob,
   mode: InferenceMode,
   mimeType?: string,
+  opts: Omit<ExtractOpts, "mode" | "mimeType"> = {},
 ): Promise<ExtractionRun> {
+  return extractFromBlobWithOptions(blob, { ...opts, mode, mimeType });
+}
+
+export async function extractFromBlobWithOptions(
+  blob: Blob,
+  opts: ExtractOpts,
+): Promise<ExtractionRun> {
+  const { mode, onProgress } = opts;
   const started = performance.now();
-  const imageLeftDevice =
+  let attempts = 0;
+  let bytesIn = blob.size;
+  let bytesOut = blob.size;
+  const imageMayLeave =
     mode === InferenceMode.ONLY_IN_CLOUD ||
     mode === InferenceMode.PREFER_IN_CLOUD ||
     mode === InferenceMode.PREFER_ON_DEVICE;
+  const useStream =
+    opts.stream ??
+    (mode === InferenceMode.ONLY_IN_CLOUD || mode === InferenceMode.PREFER_IN_CLOUD);
+
   try {
-    const part = await blobToInlinePart(blob, mimeType ?? blob.type);
-    const model = getExtractionModel(mode);
-    const result = await model.generateContent([EXTRACTION_PROMPT, part as Part]);
-    const rawText = result.response.text();
-    const inferenceSource = normalizeSource(result.response.inferenceSource);
-    const extraction = coerceExtraction(parseJson(rawText));
+    let work = blob;
+    let mime = opts.mimeType ?? blob.type;
+    if (!opts.alreadyCompressed && (mime.startsWith("image/") || !mime)) {
+      const compressed = await compressImageForModel(blob);
+      bytesIn = compressed.bytesIn;
+      bytesOut = compressed.bytesOut;
+      work = compressed.blob;
+      mime = compressed.mimeType;
+      onProgress?.({ stage: "compress", bytesIn, bytesOut });
+    }
+    const part = (await blobToInlinePart(work, mime)) as Part;
+
+    const { rawText, inferenceSource } = await withRetry(
+      async (attempt) => {
+        attempts = attempt;
+        onProgress?.({ stage: "request", attempt });
+        return runOnce(part, mode, useStream, onProgress);
+      },
+      {
+        onRetry: ({ attempt, max, delayMs, error }) => {
+          onProgress?.({
+            stage: "retry",
+            attempt,
+            max,
+            delayMs,
+            message: explainAiError(error),
+          });
+        },
+      },
+    );
+
+    const extraction = coerceExtraction(parseJsonLoose(rawText));
+    onProgress?.({ stage: "done" });
     return {
       extraction,
       rawText,
@@ -260,8 +274,12 @@ export async function extractFromBlob(
       mode,
       error: null,
       imageLeftDevice: inferenceSource === "in_cloud",
+      attempts,
+      bytesIn,
+      bytesOut,
     };
   } catch (err) {
+    onProgress?.({ stage: "done" });
     return {
       extraction: null,
       rawText: "",
@@ -269,7 +287,10 @@ export async function extractFromBlob(
       latencyMs: Math.round(performance.now() - started),
       mode,
       error: explainAiError(err),
-      imageLeftDevice: imageLeftDevice,
+      imageLeftDevice: imageMayLeave,
+      attempts,
+      bytesIn,
+      bytesOut,
     };
   }
 }
@@ -278,30 +299,158 @@ export async function extractFromUrl(
   url: string,
   mode: InferenceMode,
   mimeType?: string,
+  opts: Omit<ExtractOpts, "mode" | "mimeType"> = {},
 ): Promise<ExtractionRun> {
   const blob = await fetchAsBlob(url);
-  return extractFromBlob(blob, mode, mimeType ?? blob.type);
+  return extractFromBlobWithOptions(blob, {
+    ...opts,
+    mode,
+    mimeType: mimeType ?? blob.type,
+  });
+}
+
+export async function extractFromText(
+  text: string,
+  mode: InferenceMode,
+  opts: { onProgress?: (event: ProgressEvent) => void } = {},
+): Promise<ExtractionRun> {
+  const started = performance.now();
+  let attempts = 0;
+  try {
+    const model = getExtractionModel(mode);
+    const prompt = `${EXTRACTION_PROMPT}
+
+Document text (already on the device; personal details may have been replaced with placeholders):
+${text}`;
+    const { rawText, inferenceSource } = await withRetry(
+      async (attempt) => {
+        attempts = attempt;
+        opts.onProgress?.({ stage: "request", attempt });
+        const stream = await model.generateContentStream(prompt);
+        let acc = "";
+        for await (const chunk of stream.stream) {
+          acc += chunk.text();
+          opts.onProgress?.({
+            stage: "stream",
+            raw: acc,
+            partial: parsePartialExtraction(acc),
+          });
+        }
+        const final = await stream.response;
+        return {
+          rawText: final.text() || acc,
+          inferenceSource: normalizeSource(final.inferenceSource),
+        };
+      },
+      {
+        onRetry: ({ attempt, max, delayMs, error }) => {
+          opts.onProgress?.({
+            stage: "retry",
+            attempt,
+            max,
+            delayMs,
+            message: explainAiError(error),
+          });
+        },
+      },
+    );
+    opts.onProgress?.({ stage: "done" });
+    return {
+      extraction: coerceExtraction(parseJsonLoose(rawText)),
+      rawText,
+      inferenceSource,
+      latencyMs: Math.round(performance.now() - started),
+      mode,
+      error: null,
+      imageLeftDevice: false,
+      attempts,
+      bytesIn: text.length,
+      bytesOut: text.length,
+    };
+  } catch (err) {
+    opts.onProgress?.({ stage: "done" });
+    return {
+      extraction: null,
+      rawText: "",
+      inferenceSource: "unknown",
+      latencyMs: Math.round(performance.now() - started),
+      mode,
+      error: explainAiError(err),
+      imageLeftDevice: false,
+      attempts,
+      bytesIn: text.length,
+      bytesOut: text.length,
+    };
+  }
 }
 
 export async function cloudFollowUp(
   redacted: Record<string, unknown>,
   question: string,
+  opts: {
+    lang?: FollowUpLang;
+    onProgress?: (event: ProgressEvent) => void;
+  } = {},
 ): Promise<{ text: string; latencyMs: number; inferenceSource: InferenceSourceLabel }> {
   const started = performance.now();
-  const model = getFollowUpModel();
-  const prompt = `${FOLLOWUP_PROMPT}
+  const langHint =
+    opts.lang === "hi"
+      ? "Reply in Hindi (Devanagari). Keep numbers, amounts and dates as written."
+      : opts.lang === "ta"
+        ? "Reply in Tamil. Keep numbers, amounts and dates as written."
+        : "Reply in clear English.";
+  const prompt = `${FOLLOWUP_PROMPT} ${langHint}
 
 Redacted contract summary (JSON):
-${JSON.stringify(redacted, null, 2)}
+${JSON.stringify(redacted)}
 
 User question:
 ${question}`;
-  const result = await model.generateContent(prompt);
+
+  const text = await withRetry(
+    async (attempt) => {
+      opts.onProgress?.({ stage: "request", attempt });
+      const model = getFollowUpModel();
+      const stream = await model.generateContentStream(prompt);
+      let acc = "";
+      for await (const chunk of stream.stream) {
+        acc += chunk.text();
+        opts.onProgress?.({ stage: "stream", raw: acc, partial: null });
+      }
+      const final = await stream.response;
+      return final.text() || acc;
+    },
+    {
+      onRetry: ({ attempt, max, delayMs, error }) => {
+        opts.onProgress?.({
+          stage: "retry",
+          attempt,
+          max,
+          delayMs,
+          message: explainAiError(error),
+        });
+      },
+    },
+  );
+  opts.onProgress?.({ stage: "done" });
   return {
-    text: result.response.text(),
+    text,
     latencyMs: Math.round(performance.now() - started),
-    inferenceSource: normalizeSource(result.response.inferenceSource) || "in_cloud",
+    inferenceSource: "in_cloud",
   };
 }
 
-export { InferenceMode };
+export async function translateExtraction(
+  redacted: Record<string, unknown>,
+  lang: Exclude<FollowUpLang, "en">,
+  onProgress?: (event: ProgressEvent) => void,
+): Promise<{ text: string; latencyMs: number }> {
+  const question =
+    lang === "hi"
+      ? "Translate the summary and every risk flag into clear Hindi. Keep every amount, date, percentage and proper-noun placeholder unchanged. Do not add legal advice."
+      : "Translate the summary and every risk flag into clear Tamil. Keep every amount, date, percentage and proper-noun placeholder unchanged. Do not add legal advice.";
+  const result = await cloudFollowUp(redacted, question, { lang, onProgress });
+  return { text: result.text, latencyMs: result.latencyMs };
+}
+
+export { InferenceMode, EMPTY_EXTRACTION };
