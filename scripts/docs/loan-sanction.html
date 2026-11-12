@@ -1,0 +1,132 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<style>
+
+  @page { size: 850px 1230px; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 850px; height: 1230px; overflow: hidden; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { position: relative; width: 850px; height: 1230px; overflow: hidden; }
+  .watermark {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    pointer-events: none; z-index: 5; transform: rotate(-28deg);
+    font-family: "Source Sans Pro", sans-serif;
+    font-weight: 700; font-size: 42px; letter-spacing: 0.12em;
+    color: rgba(180, 30, 30, 0.11); text-align: center; line-height: 1.25;
+    white-space: pre-line;
+  }
+  .banner {
+    text-align: center; font-family: "Source Sans Pro", sans-serif;
+    font-weight: 700; font-size: 11px; letter-spacing: 0.14em;
+    text-transform: uppercase; padding: 6px 10px;
+  }
+  .fine { font-size: 10.5px; line-height: 1.45; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { vertical-align: top; }
+
+.page {
+  background: #f4f7f6;
+  color: #14201c;
+  font-family: "Source Sans Pro", "IBM Plex Sans", sans-serif;
+}
+.banner { background: #0f3d36; color: #e6f0ea; }
+.inner { padding: 16px 40px 60px; }
+.letterhead {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  border-bottom: 3px solid #0f3d36; padding-bottom: 10px; margin-bottom: 12px;
+}
+.bank-name h1 {
+  margin: 0; font-size: 20px; color: #0f3d36; letter-spacing: 0.01em;
+  font-family: "Source Serif Pro", serif;
+}
+.bank-name p { margin: 3px 0 0; font-size: 10.5px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #3d5a54; }
+.badge {
+  border: 2px solid #0f3d36; padding: 6px 10px; text-align: center;
+  font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+  font-weight: 700; color: #0f3d36; background: #fff;
+}
+.badge strong { display: block; font-size: 16px; letter-spacing: 0; margin-top: 2px; }
+h2 {
+  text-align: center; font-size: 16px; margin: 6px 0 12px;
+  letter-spacing: 0.16em; text-transform: uppercase; color: #0f3d36;
+}
+p { font-size: 12.2px; line-height: 1.48; margin: 0 0 8px; }
+table.grid { width: 100%; margin: 4px 0 10px; font-size: 12.2px; }
+table.grid td { padding: 5px 9px; border: 1px solid #c5d4cf; }
+table.grid td.k {
+  width: 40%; background: #dce8e4; font-size: 10.5px; letter-spacing: 0.08em;
+  text-transform: uppercase; font-weight: 700; color: #0f3d36;
+}
+.trap {
+  border: 2px solid #8a1f12; background: #f8ebe6; padding: 9px 13px; margin: 10px 0;
+}
+.trap h4 {
+  margin: 0 0 5px; font-size: 11px; letter-spacing: 0.14em;
+  text-transform: uppercase; color: #8a1f12;
+}
+.two { display: flex; gap: 12px; }
+.two .trap { flex: 1; }
+.foot {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  font-size: 9px; letter-spacing: 0.08em;
+  text-align: center; padding: 7px 16px; background: #0f3d36; color: #e6f0ea;
+}
+.sigline { margin-top: 22px; display: flex; justify-content: space-between; font-size: 11.5px; }
+.sigline .line { border-top: 1px solid #14201c; margin-top: 36px; padding-top: 4px; width: 40%; text-align: center; }
+</style></head><body>
+<div class="page">
+  <div class="banner">Fictional bank · fictional borrower · this is not a real loan sanction or a banking document</div>
+  <div class="watermark">FICTIONAL SAMPLE\nNOT A REAL SANCTION</div>
+  <div class="inner">
+    <div class="letterhead">
+      <div class="bank-name">
+        <h1>Cedar Creek Fictional Co-operative Bank Ltd.</h1>
+        <p>Not a real bank · Demo Licence COOP-DEMO-0003 · 14 Imaginary Bund, Nashik 422099</p>
+        <p style="text-transform:none;letter-spacing:0;margin-top:6px;font-size:12px;">
+          To: <strong>Rohan Demo-Applicant</strong> (fictional person)<br>
+          Address: 12-B, Placeholder Residency, Fake River Road, Nashik 422098
+        </p>
+      </div>
+      <div class="badge">Sanction letter<br><strong>CCFB/PL/DEMO/8891</strong><br>14 Nov 2026</div>
+    </div>
+    <h2>Personal Loan — Sanction (conditional)</h2>
+    <p>Dear Mr. Demo-Applicant, we are pleased to <strong>sanction in principle</strong> a
+    personal loan on the terms below. This is not a disbursement. Funds will be
+    released only after documentation, a mandate for EMIs, and a signed guarantee.</p>
+    <table class="grid">
+      <tr><td class="k">Facility</td><td>Unsecured personal loan (fictional product "CedarEase")</td></tr>
+      <tr><td class="k">Amount sanctioned</td><td><strong>₹4,50,000</strong> (Rupees four lakh fifty thousand only)</td></tr>
+      <tr><td class="k">Tenure</td><td>36 months</td></tr>
+      <tr><td class="k">Interest</td><td><strong>16.5% per annum</strong> on a reducing-balance basis</td></tr>
+      <tr><td class="k">Instalment (EMI)</td><td><strong>₹15,920</strong> per month, due on the 5th, starting 5 January 2027</td></tr>
+      <tr><td class="k">Processing fee</td><td><strong>2.5% of the sanctioned amount plus GST</strong>, deducted from disbursement (₹4,50,000 × 2.5% + GST), so you will receive less than the sanctioned figure.</td></tr>
+      <tr><td class="k">Mandatory insurance</td><td>A bundled credit-life policy of <strong>₹18,000</strong> is compulsory, deducted upfront, and is <strong>non-refundable</strong> even if the loan is prepaid or cancelled after disbursement.</td></tr>
+      <tr><td class="k">Guarantor</td><td>An immediate family member acceptable to the Bank must execute an unlimited personal guarantee before disbursement.</td></tr>
+    </table>
+    <div class="two">
+      <div class="trap">
+        <h4>Penal interest</h4>
+        On any overdue EMI or other amount, the Bank will charge
+        <strong>penal interest of 3% per month</strong> (thirty-six percent per year)
+        <em>in addition to</em> the regular 16.5% interest, from the due date until clearance,
+        without a separate notice.
+      </div>
+      <div class="trap">
+        <h4>Prepayment and recall</h4>
+        <strong>Prepayment is not allowed in the first 12 months.</strong>
+        Thereafter a prepayment charge of <strong>5% of the outstanding principal</strong> applies.
+        The Bank may <strong>recall the entire loan on 7 days' notice, at its sole discretion</strong>,
+        and on recall all amounts become immediately due.
+      </div>
+    </div>
+    <p>This sanction is valid for 15 days from the date of this letter. It may be
+    withdrawn if any statement in your application (application no. DEMO-PL-77821)
+    is found incorrect. Please sign below and return.</p>
+    <div class="sigline">
+      <div class="line">Authorised signatory<br>Anil Fictional, Credit Manager</div>
+      <div class="line">I accept these terms<br>Rohan Demo-Applicant (fictional)</div>
+    </div>
+  </div>
+  <div class="foot">FICTIONAL SAMPLE — NOT A REAL DOCUMENT — FOR DEMO ONLY · Page 1 of 1 · CCFB/PL/DEMO/8891 · Not a RBI-regulated instrument</div>
+</div>
+</body></html>

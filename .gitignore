@@ -1,0 +1,16 @@
+node_modules
+dist
+dist-ssr
+.DS_Store
+*.local
+.env
+.env.*
+!.env.example
+.vercel
+firebase-debug.log
+ui-debug.log
+.idea
+.vscode/*
+!.vscode/extensions.json
+/tmp
+scripts/docs/.chrome*

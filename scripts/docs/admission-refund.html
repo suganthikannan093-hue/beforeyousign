@@ -1,0 +1,120 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<style>
+
+  @page { size: 850px 1230px; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 850px; height: 1230px; overflow: hidden; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { position: relative; width: 850px; height: 1230px; overflow: hidden; }
+  .watermark {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    pointer-events: none; z-index: 5; transform: rotate(-28deg);
+    font-family: "Source Sans Pro", sans-serif;
+    font-weight: 700; font-size: 42px; letter-spacing: 0.12em;
+    color: rgba(180, 30, 30, 0.11); text-align: center; line-height: 1.25;
+    white-space: pre-line;
+  }
+  .banner {
+    text-align: center; font-family: "Source Sans Pro", sans-serif;
+    font-weight: 700; font-size: 11px; letter-spacing: 0.14em;
+    text-transform: uppercase; padding: 6px 10px;
+  }
+  .fine { font-size: 10.5px; line-height: 1.45; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { vertical-align: top; }
+
+.page {
+  background: #fbf6ee;
+  color: #2a1612;
+  font-family: "EB Garamond", "Source Serif Pro", serif;
+}
+.banner { background: #6b1d2a; color: #f6e6c8; }
+.inner { padding: 16px 44px 60px; }
+.letterhead {
+  text-align: center; border-bottom: 3px double #6b1d2a; padding-bottom: 10px; margin-bottom: 12px;
+}
+.crest {
+  display: inline-block; border: 2px solid #6b1d2a; border-radius: 50%;
+  width: 64px; height: 64px; line-height: 1.15;
+  font-family: "Source Sans Pro", sans-serif; font-size: 8.5px;
+  letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;
+  color: #6b1d2a; padding-top: 14px; margin-bottom: 6px;
+}
+.letterhead h1 {
+  margin: 0; font-size: 22px; color: #6b1d2a; letter-spacing: 0.04em;
+}
+.letterhead p {
+  margin: 3px 0 0; font-family: "Source Sans Pro", sans-serif;
+  font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: #6b1d2a;
+}
+h2 {
+  text-align: center; font-size: 16.5px; margin: 6px 0 12px;
+  letter-spacing: 0.1em; text-transform: uppercase; color: #6b1d2a;
+}
+p, li { font-size: 12.4px; line-height: 1.48; margin: 0 0 8px; }
+table.grid { width: 100%; margin: 6px 0 10px; font-size: 12.3px; }
+table.grid td { padding: 5px 9px; border: 1px solid #e0d0b8; }
+table.grid td.k {
+  width: 40%; background: #f0e2cc; font-family: "Source Sans Pro", sans-serif;
+  font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase;
+  font-weight: 700; color: #6b1d2a;
+}
+table.fees td { text-align: right; }
+table.fees td.k, table.fees td:first-child { text-align: left; }
+table.fees tr.total td { font-weight: 700; background: #f0e2cc; }
+.trap {
+  border: 2px solid #8a1f12; background: #f8ebe6; padding: 10px 14px; margin: 10px 0;
+}
+.trap h4 {
+  margin: 0 0 6px; font-family: "Source Sans Pro", sans-serif;
+  font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #8a1f12;
+}
+.foot {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  font-family: "Source Sans Pro", sans-serif; font-size: 9px; letter-spacing: 0.08em;
+  text-align: center; padding: 7px 16px; background: #6b1d2a; color: #f6e6c8;
+}
+</style></head><body>
+<div class="page">
+  <div class="banner">Fictional institution · fictional student · this is not a real admission or fee receipt</div>
+  <div class="watermark">FICTIONAL SAMPLE\nNOT A REAL ADMISSION</div>
+  <div class="inner">
+    <div class="letterhead">
+      <div class="crest">Saffron<br>Valley<br>Demo</div>
+      <h1>Saffron Valley Institute of Applied Studies</h1>
+      <p>A fictional university · Demo Campus, Mysuru 570099 · UGC-demo (not recognised)</p>
+    </div>
+    <h2>Provisional Admission &amp; Fee-Refund Policy</h2>
+    <p>This letter confirms <strong>provisional admission</strong> only. It is not a degree,
+    a migration certificate, or a receipt for a government seat.</p>
+    <table class="grid">
+      <tr><td class="k">Student (fictional)</td><td><strong>Kavya Example-Student</strong>, D/o Demo Example-Student, Application No. <strong>SV-DEMO-2026-7781</strong></td></tr>
+      <tr><td class="k">Programme</td><td>B.Sc. (Fictional Data Practice), 2026–2029, Demo Campus, Mysuru</td></tr>
+      <tr><td class="k">Classes commence</td><td><strong>1 August 2026</strong></td></tr>
+      <tr><td class="k">Last date to withdraw with a partial refund</td><td><strong>15 August 2026</strong> (see the refund schedule below)</td></tr>
+    </table>
+    <table class="grid fees">
+      <tr><td class="k" colspan="2" style="text-align:center;letter-spacing:0.16em;">Year 1 fees paid with this letter</td></tr>
+      <tr><td>Admission fee (non-refundable in every case)</td><td><strong>₹25,000</strong></td></tr>
+      <tr><td>Tuition, Year 1</td><td><strong>₹1,40,000</strong></td></tr>
+      <tr><td>Caution deposit (see conditions)</td><td><strong>₹20,000</strong></td></tr>
+      <tr class="total"><td>Total paid</td><td><strong>₹1,85,000</strong></td></tr>
+    </table>
+    <div class="trap">
+      <h4>Refund and seat-blocking rules — please read before you pay</h4>
+      <ol style="margin:0;padding-left:18px;">
+        <li>The <strong>admission fee of ₹25,000 is never refundable</strong>, including when the Institute withdraws a programme.</li>
+        <li>If a written withdrawal reaches the Registrar <strong>on or before 15 August 2026</strong>, tuition is refunded at 50% and the caution deposit is refunded in full, after a processing period of 60 days.</li>
+        <li>If withdrawal is requested <strong>after 15 August 2026, tuition is 100% non-refundable</strong>.</li>
+        <li>If withdrawal is requested <strong>after classes commence on 1 August 2026</strong>, a further <strong>seat-blocking charge of ₹50,000</strong> is deducted from any amount otherwise due. This can reduce the refund to zero and may leave a balance payable by the student.</li>
+        <li>The caution deposit, when refundable, is paid only after 60 days of clearance of library, hostel and laboratory dues, less any such dues.</li>
+        <li>Fees once paid may be adjusted only against a future academic year at this Institute and are <strong>not transferable</strong> to another student, campus or university, and are <strong>not payable in cash</strong>.</li>
+      </ol>
+    </div>
+    <p>This provisional admission lapses if Year 1 fees are not received by
+    20 July 2026. Queries: refunds-demo@saffronvalley.example (fictional address).
+    Signed for the Institute by Prof. Lata Placeholder, Registrar (fictional).</p>
+  </div>
+  <div class="foot">FICTIONAL SAMPLE — NOT A REAL DOCUMENT — FOR DEMO ONLY · Page 1 of 1 · SV-DEMO-2026-7781 · Fee circular FC/DEMO/2026/09</div>
+</div>
+</body></html>

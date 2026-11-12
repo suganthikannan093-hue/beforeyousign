@@ -1,0 +1,139 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<style>
+
+  @page { size: 850px 1230px; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 850px; height: 1230px; overflow: hidden; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { position: relative; width: 850px; height: 1230px; overflow: hidden; }
+  .watermark {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    pointer-events: none; z-index: 5; transform: rotate(-28deg);
+    font-family: "Source Sans Pro", sans-serif;
+    font-weight: 700; font-size: 42px; letter-spacing: 0.12em;
+    color: rgba(180, 30, 30, 0.11); text-align: center; line-height: 1.25;
+    white-space: pre-line;
+  }
+  .banner {
+    text-align: center; font-family: "Source Sans Pro", sans-serif;
+    font-weight: 700; font-size: 11px; letter-spacing: 0.14em;
+    text-transform: uppercase; padding: 6px 10px;
+  }
+  .fine { font-size: 10.5px; line-height: 1.45; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { vertical-align: top; }
+
+.page {
+  background: #f7f4ee;
+  color: #1b1a17;
+  font-family: "Source Serif Pro", "EB Garamond", serif;
+}
+.banner { background: #1b2a4a; color: #f3e6c4; }
+.inner { padding: 16px 44px 60px; }
+.letterhead {
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 3px solid #1b2a4a; padding: 10px 0 12px; margin-bottom: 14px;
+}
+.logo-mark {
+  width: 54px; height: 54px; background: #1b2a4a; color: #f3e6c4;
+  display: flex; align-items: center; justify-content: center;
+  font-family: "Source Sans Pro", sans-serif; font-weight: 700;
+  font-size: 16px; letter-spacing: 0.08em; margin-right: 12px;
+}
+.brand { display: flex; align-items: center; }
+.brand h1 {
+  margin: 0; font-size: 20px; color: #1b2a4a; letter-spacing: 0.02em;
+}
+.brand p { margin: 2px 0 0; font-family: "Source Sans Pro", sans-serif;
+  font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: #6a5a3a; }
+.meta {
+  font-family: "Source Sans Pro", sans-serif; font-size: 10.5px;
+  text-align: right; line-height: 1.45; color: #333;
+}
+h2 {
+  text-align: center; font-size: 18px; margin: 8px 0 14px;
+  letter-spacing: 0.08em; text-transform: uppercase; color: #1b2a4a;
+}
+p, li { font-size: 12.4px; line-height: 1.5; margin: 0 0 8px; }
+.grid { width: 100%; margin: 6px 0 12px; font-size: 12.4px; }
+.grid td { padding: 5px 10px; border: 1px solid #d8d0c0; }
+.grid td.k {
+  width: 38%; background: #ece6d8; font-family: "Source Sans Pro", sans-serif;
+  font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700;
+  color: #1b2a4a;
+}
+.trap {
+  border: 2px solid #8a1f12; background: #f8ebe6; padding: 10px 14px; margin: 12px 0;
+}
+.trap h4 {
+  margin: 0 0 6px; font-family: "Source Sans Pro", sans-serif;
+  font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #8a1f12;
+}
+.sigs { display: flex; justify-content: space-between; margin-top: 20px; }
+.sig { width: 42%; font-size: 11.5px; }
+.sig .line { border-top: 1px solid #1b1a17; margin-top: 38px; padding-top: 4px; }
+.foot {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  font-family: "Source Sans Pro", sans-serif; font-size: 9px; letter-spacing: 0.08em;
+  text-align: center; padding: 7px 16px; background: #1b2a4a; color: #f3e6c4;
+}
+</style></head><body>
+<div class="page">
+  <div class="banner">Fictional employer · fictional candidate · this is not a real offer of employment</div>
+  <div class="watermark">FICTIONAL SAMPLE\nNOT A REAL OFFER</div>
+  <div class="inner">
+    <div class="letterhead">
+      <div class="brand">
+        <div class="logo-mark">NS</div>
+        <div>
+          <h1>Northwind Sample Technologies Pvt. Ltd.</h1>
+          <p>A fictional company · CIN U72900ZZ2018PTC000777 · Demo SEZ, Pune 411099</p>
+        </div>
+      </div>
+      <div class="meta">
+        Ref: NST/HR/OFFER/DEMO-2026-441<br>
+        Date: 18 November 2026<br>
+        Strictly confidential (demo)
+      </div>
+    </div>
+    <h2>Offer of Employment</h2>
+    <p>Dear <strong>Meera Placeholder</strong> (fictional person — not a real individual),</p>
+    <p>We are pleased to offer you the position of <strong>Associate Product Analyst</strong>
+    in our Demo Products group, based at our fictional Demo SEZ campus, Pune.
+    This letter sets out the commercial terms. A detailed appointment letter will
+    follow only after you sign the service-bond undertaking below.</p>
+    <table class="grid">
+      <tr><td class="k">Date of joining</td><td>5 January 2027 (or an earlier date agreed in writing)</td></tr>
+      <tr><td class="k">Annual cost to company</td><td><strong>₹8,40,000</strong> (Rupees eight lakh forty thousand only), inclusive of employer PF and a flexible benefit allowance. A detailed split is in Annex A (not attached to this sample page).</td></tr>
+      <tr><td class="k">Probation</td><td>Six (6) months. During probation, either party may end the employment with 15 days' notice or pay in lieu.</td></tr>
+      <tr><td class="k">Notice after confirmation</td><td><strong>Ninety (90) days</strong> written notice, or salary in lieu at the company's sole option. Garden leave may be required.</td></tr>
+      <tr><td class="k">Relocation</td><td>A relocation advance of <strong>₹40,000</strong> will be paid in the first month and is <strong>fully recoverable</strong> if you leave for any reason within twelve (12) months of joining.</td></tr>
+    </table>
+    <div class="trap">
+      <h4>Service bond and liquidated damages — condition of this offer</h4>
+      <p>As a condition of this offer, and in consideration of the training that will be
+      provided in the first six months (estimated value ₹1,20,000), you agree to a
+      <strong>mandatory service period of twenty-four (24) months</strong> from the date of joining.</p>
+      <p>If you resign, abandon service, or are terminated for cause
+      <strong>before completing twenty-four months of continuous service</strong>, you shall
+      pay the company <strong>liquidated damages of ₹2,50,000</strong> (Rupees two lakh fifty
+      thousand only) <strong>plus</strong> any unamortised training and relocation costs,
+      <strong>within 15 days</strong> of cessation. The company may recover this amount from
+      any unpaid salary, gratuity or other dues, and pursue the balance separately.</p>
+      <p style="margin:0">This offer <strong>lapses automatically</strong> if the service-bond undertaking
+      is not signed and returned within seven (7) days of this letter. Signing the bond
+      is not optional if you wish to accept the role.</p>
+    </div>
+    <p>Please sign and return one copy. This offer is not a contract of employment
+    until the appointment letter is issued and you join on the stated date.
+    It is governed by the laws of the fictional Demo State of Maplewood.</p>
+    <div class="sigs">
+      <div class="sig">For Northwind Sample Technologies Pvt. Ltd.<div class="line">Kavitha Example, Head of People (fictional)</div></div>
+      <div class="sig">I have read and accept the terms, including the 24-month bond and ₹2,50,000 damages.
+        <div class="line">Meera Placeholder (fictional) · Date</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">FICTIONAL SAMPLE — NOT A REAL DOCUMENT — FOR DEMO ONLY · Page 1 of 1 · NST/HR/OFFER/DEMO-2026-441</div>
+</div>
+</body></html>
