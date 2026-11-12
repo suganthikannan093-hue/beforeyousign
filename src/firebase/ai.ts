@@ -175,36 +175,78 @@ interface ExtractOpts {
   stream?: boolean;
 }
 
+function isStreamParseError(err: unknown): boolean {
+  const msg = summariseError(err).toLowerCase();
+  return (
+    msg.includes("parse-failed") ||
+    msg.includes("parse stream") ||
+    msg.includes("parsing json response")
+  );
+}
+
+/**
+ * Stream when we can (progressive UI). Gemini 3 thought-signature tails
+ * sometimes leave leftover SSE that the SDK reports as AI/parse-failed
+ * even after a 200. If we already have usable text, keep it; otherwise
+ * fall back to a non-stream generateContent call.
+ */
+async function generateOrStream(
+  model: GenerativeModel,
+  parts: Array<string | Part>,
+  useStream: boolean,
+  onProgress?: (event: ProgressEvent) => void,
+  parsePartial = true,
+): Promise<{ rawText: string; inferenceSource: InferenceSourceLabel }> {
+  if (!useStream) {
+    const result = await model.generateContent(parts);
+    return {
+      rawText: result.response.text(),
+      inferenceSource: normalizeSource(result.response.inferenceSource),
+    };
+  }
+  let rawText = "";
+  try {
+    const stream = await model.generateContentStream(parts);
+    for await (const chunk of stream.stream) {
+      rawText += chunk.text();
+      onProgress?.({
+        stage: "stream",
+        raw: rawText,
+        partial: parsePartial ? parsePartialExtraction(rawText) : null,
+      });
+    }
+    const final = await stream.response;
+    return {
+      rawText: final.text() || rawText,
+      inferenceSource: normalizeSource(final.inferenceSource),
+    };
+  } catch (err) {
+    if (isStreamParseError(err) && rawText.trim()) {
+      const usable = parseJsonLoose(rawText);
+      if (usable || !parsePartial) {
+        return { rawText, inferenceSource: "in_cloud" };
+      }
+    }
+    if (isStreamParseError(err)) {
+      return generateOrStream(model, parts, false, onProgress, parsePartial);
+    }
+    throw err;
+  }
+}
+
 async function runOnce(
   part: Part,
   mode: InferenceMode,
   useStream: boolean,
   onProgress?: (event: ProgressEvent) => void,
 ): Promise<{ rawText: string; inferenceSource: InferenceSourceLabel }> {
-  const model = getExtractionModel(mode);
-  if (!useStream) {
-    const result = await model.generateContent([EXTRACTION_PROMPT, part]);
-    return {
-      rawText: result.response.text(),
-      inferenceSource: normalizeSource(result.response.inferenceSource),
-    };
-  }
-  const stream = await model.generateContentStream([EXTRACTION_PROMPT, part]);
-  let rawText = "";
-  for await (const chunk of stream.stream) {
-    rawText += chunk.text();
-    onProgress?.({
-      stage: "stream",
-      raw: rawText,
-      partial: parsePartialExtraction(rawText),
-    });
-  }
-  const final = await stream.response;
-  const finalText = final.text() || rawText;
-  return {
-    rawText: finalText,
-    inferenceSource: normalizeSource(final.inferenceSource),
-  };
+  return generateOrStream(
+    getExtractionModel(mode),
+    [EXTRACTION_PROMPT, part],
+    useStream,
+    onProgress,
+    true,
+  );
 }
 
 export async function extractFromBlob(
@@ -327,21 +369,7 @@ ${text}`;
       async (attempt) => {
         attempts = attempt;
         opts.onProgress?.({ stage: "request", attempt });
-        const stream = await model.generateContentStream(prompt);
-        let acc = "";
-        for await (const chunk of stream.stream) {
-          acc += chunk.text();
-          opts.onProgress?.({
-            stage: "stream",
-            raw: acc,
-            partial: parsePartialExtraction(acc),
-          });
-        }
-        const final = await stream.response;
-        return {
-          rawText: final.text() || acc,
-          inferenceSource: normalizeSource(final.inferenceSource),
-        };
+        return generateOrStream(model, [prompt], true, opts.onProgress, true);
       },
       {
         onRetry: ({ attempt, max, delayMs, error }) => {
@@ -412,14 +440,14 @@ ${question}`;
     async (attempt) => {
       opts.onProgress?.({ stage: "request", attempt });
       const model = getFollowUpModel();
-      const stream = await model.generateContentStream(prompt);
-      let acc = "";
-      for await (const chunk of stream.stream) {
-        acc += chunk.text();
-        opts.onProgress?.({ stage: "stream", raw: acc, partial: null });
-      }
-      const final = await stream.response;
-      return final.text() || acc;
+      const result = await generateOrStream(
+        model,
+        [prompt],
+        true,
+        opts.onProgress,
+        false,
+      );
+      return result.rawText;
     },
     {
       onRetry: ({ attempt, max, delayMs, error }) => {

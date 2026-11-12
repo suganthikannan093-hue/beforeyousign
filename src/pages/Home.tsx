@@ -722,7 +722,10 @@ export function Home() {
         description={pendingCloud?.description}
         approveLabel="Approve and run"
         onApprove={() => {
-          if (pendingCloud) void pendingCloud.run();
+          if (!pendingCloud) return;
+          const run = pendingCloud.run;
+          setPendingCloud(null);
+          void run();
         }}
         onClose={() => setPendingCloud(null)}
         busy={busy}
