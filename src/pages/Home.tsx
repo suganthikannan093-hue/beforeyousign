@@ -695,7 +695,7 @@ export function Home() {
           </div>
         )}
 
-        {(busy || event) && (
+        {(busy || (event && event.stage !== "done")) && (
           <div style={{ marginTop: 16 }}>
             <ProgressStatus
               event={event}

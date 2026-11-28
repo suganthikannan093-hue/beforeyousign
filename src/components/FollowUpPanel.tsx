@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toPlainText } from "../lib/plainText";
 import type { Extraction, FollowUpLang, ProgressEvent } from "../lib/types";
 import { redactedPayload } from "../lib/redaction";
 import { PrivacyReceipt } from "./PrivacyReceipt";
@@ -45,7 +46,7 @@ export function FollowUpPanel({ extraction }: { extraction: Extraction }) {
         lang,
         onProgress: setEvent,
       });
-      setAnswer(result.text);
+      setAnswer(toPlainText(result.text));
       setReceipt(null);
     } catch (err) {
       setError(summariseError(err));
@@ -61,7 +62,7 @@ export function FollowUpPanel({ extraction }: { extraction: Extraction }) {
     setEvent(null);
     try {
       const result = await translateExtraction(payload, to, setEvent);
-      setTranslation(result.text);
+      setTranslation(toPlainText(result.text));
       setReceipt(null);
     } catch (err) {
       setError(summariseError(err));

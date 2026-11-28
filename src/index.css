@@ -235,6 +235,8 @@ button.ghost:hover { background: var(--paper-2); }
 }
 
 .results { display: grid; grid-template-columns: minmax(220px, 340px) 1fr; gap: 22px; margin: 28px 0; align-items: start; }
+/* Pasted text has no page preview: give the reading the full width. */
+.results:not(:has(.preview-frame)) { grid-template-columns: 1fr; }
 .preview-frame {
   background: var(--sheet);
   border: 1px solid var(--rule);
