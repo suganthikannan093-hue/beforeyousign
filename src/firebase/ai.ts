@@ -141,9 +141,8 @@ function explainAiError(err: unknown): string {
     lower.includes("attestation")
   ) {
     return (
-      "Cloud inference was blocked by Firebase App Check. " +
-      message +
-      " On-device inference does not need App Check. For cloud, register a reCAPTCHA Enterprise site key (production) or safelist a debug token (localhost). See the README."
+      "The cloud did not accept this browser's security check (Firebase App Check), so nothing was analysed in the cloud. Reload the page and try again in a normal Chrome window. On-device reading does not need this check. " +
+      `(Details for developers: ${message} — on localhost, safelist an App Check debug token; see the README.)`
     );
   }
   if (lower.includes("only_on_device") || lower.includes("on-device") || lower.includes("not available")) {

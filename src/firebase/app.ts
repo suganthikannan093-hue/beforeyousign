@@ -28,9 +28,28 @@ export interface AppCheckStatus {
 function setupAppCheck(): AppCheckStatus {
   const siteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY?.trim();
 
-  if (import.meta.env.DEV) {
+  // Optional fixed debug token for a local, never-deployed build (for example
+  // `vite build --mode record` with a gitignored .env.record.local) used to
+  // record the demo from an automated browser, which reCAPTCHA scores as a
+  // bot. The token must be registered under App Check → Manage debug tokens
+  // and deleted afterwards. Vercel builds never set this variable.
+  const fixedDebugToken = import.meta.env.VITE_APPCHECK_DEBUG_TOKEN?.trim();
+  if (fixedDebugToken) {
+    self.FIREBASE_APPCHECK_DEBUG_TOKEN = fixedDebugToken;
+  } else if (import.meta.env.DEV) {
     // Must be set BEFORE initializeAppCheck. Never baked into production.
     self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+  }
+
+  if (siteKey && fixedDebugToken) {
+    initializeAppCheck(firebaseApp, {
+      provider: new ReCaptchaEnterpriseProvider(siteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+    return {
+      mode: "debug",
+      message: "Local recording build: App Check is using a registered debug token.",
+    };
   }
 
   if (siteKey) {

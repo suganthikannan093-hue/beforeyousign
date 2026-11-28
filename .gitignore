@@ -17,3 +17,4 @@ scripts/docs/.chrome*
 
 # Local report screenshots and Playwright artifacts (may be large; not source)
 shots/
+.env*

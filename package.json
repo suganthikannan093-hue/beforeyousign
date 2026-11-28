@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "test": "node --test tests/*.test.ts",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "generate-samples": "python3 scripts/generate_samples.py"
   },

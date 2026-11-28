@@ -644,3 +644,19 @@ code {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Paste-text input */
+.paste-box { margin-top: 16px; border: 1px dashed var(--rule); border-radius: 12px; padding: 10px 14px; }
+.paste-box > summary { cursor: pointer; font-weight: 650; }
+.paste-box textarea { width: 100%; margin-top: 10px; font: inherit; line-height: 1.45; resize: vertical; box-sizing: border-box; }
+
+/* Privacy receipt: readable redacted text */
+.receipt-sent-label { font-size: 0.85rem; color: var(--ink-3); margin: 6px 0; }
+.receipt-text { white-space: pre-wrap; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; max-height: 46vh; overflow: auto; font-size: 0.82rem; line-height: 1.5; }
+.redacted-mark { background: var(--device-bg); color: var(--device); border-radius: 4px; padding: 0 3px; font-weight: 700; }
+.receipt-raw { margin-top: 8px; font-size: 0.85rem; }
+.receipt-raw > summary { cursor: pointer; color: var(--ink-3); }
+.ai-device { background: var(--device-bg); color: var(--device); border-color: transparent; }
+.ai-cloud { background: var(--cloud-bg); color: var(--cloud); border-color: transparent; }
+.ai-pending { background: var(--gold-dim); color: var(--ink-2); border-color: transparent; }
+@media (max-width: 720px) { .ai-pill { display: none; } }

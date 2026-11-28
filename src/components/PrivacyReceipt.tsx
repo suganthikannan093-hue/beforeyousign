@@ -31,6 +31,13 @@ export function PrivacyReceipt({
     if (!open && el.open) el.close();
   }, [open]);
 
+  const obj =
+    payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
+  const redactedText =
+    typeof obj.redactedText === "string" ? obj.redactedText : null;
+  const removed =
+    typeof obj.removedOnThisDevice === "string" ? obj.removedOnThisDevice : null;
+
   return (
     <dialog
       ref={ref}
@@ -55,7 +62,23 @@ export function PrivacyReceipt({
             photograph of a real document will leave this device.
           </div>
         )}
-        <pre className="json-view">{pretty(payload)}</pre>
+        {redactedText != null ? (
+          <>
+            <div className="receipt-sent-label">
+              Exactly this text would be sent
+              {removed ? <> · removed on this device: <strong>{removed}</strong></> : null}
+            </div>
+            <pre className="receipt-text" data-testid="receipt-text">
+              {highlightPlaceholders(redactedText)}
+            </pre>
+            <details className="receipt-raw">
+              <summary>Full request payload (JSON)</summary>
+              <pre className="json-view">{pretty(payload)}</pre>
+            </details>
+          </>
+        ) : (
+          <pre className="json-view">{pretty(payload)}</pre>
+        )}
         <p className="muted">
           This is not legal advice. You can cancel and keep everything on this
           device.
@@ -77,5 +100,18 @@ export function PrivacyReceipt({
         </button>
       </div>
     </dialog>
+  );
+}
+
+function highlightPlaceholders(text: string) {
+  const parts = text.split(/(\[[A-Z_]{2,}\])/g);
+  return parts.map((part, i) =>
+    /^\[[A-Z_]{2,}\]$/.test(part) ? (
+      <mark key={i} className="redacted-mark">
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
   );
 }

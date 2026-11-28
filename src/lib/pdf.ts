@@ -57,9 +57,12 @@ async function renderPage(pdf: PDFDocumentProxy, index: number): Promise<PdfPage
   const page = await pdf.getPage(index);
   const textContent = await page.getTextContent();
   const text = textContent.items
-    .map((item) => ("str" in item ? item.str : ""))
-    .join(" ")
-    .replace(/\s+/g, " ")
+    .map((item) =>
+      "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "",
+    )
+    .join("")
+    .replace(/[ \t]+/g, " ")
+    .replace(/ *\n[ \n]*/g, "\n")
     .trim();
   const hasSelectableText = text.length >= MIN_TEXT_CHARS;
 

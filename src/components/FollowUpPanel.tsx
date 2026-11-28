@@ -7,17 +7,27 @@ import { cloudFollowUp, translateExtraction } from "../firebase/ai";
 import { summariseError } from "../lib/promptApi";
 import { useOnline } from "../lib/offline";
 
-const SUGGESTIONS = [
-  "What if I leave after 6 months?",
-  "What is the most expensive thing that happens if I walk away?",
+const BASE_SUGGESTIONS = [
+  "Which clauses should I ask to change before signing?",
+  "What is the most expensive thing that can go wrong for me?",
   "Which dates should I put in my calendar?",
-  "Is the lock-in the same as the full term?",
 ];
+
+function suggestionsFor(extraction: Extraction): string[] {
+  const top =
+    extraction.riskFlags.find((r) => r.severity === "high") ??
+    extraction.riskFlags[0];
+  const extra = top?.headline
+    ? [`Explain in simple words: “${top.headline.replace(/[.?!]+$/, "")}”`]
+    : [];
+  return [...BASE_SUGGESTIONS, ...extra];
+}
 
 export function FollowUpPanel({ extraction }: { extraction: Extraction }) {
   const online = useOnline();
   const payload = redactedPayload(extraction);
-  const [question, setQuestion] = useState(SUGGESTIONS[0]);
+  const suggestions = suggestionsFor(extraction);
+  const [question, setQuestion] = useState(suggestions[0]);
   const [lang, setLang] = useState<FollowUpLang>("en");
   const [receipt, setReceipt] = useState<"ask" | "translate" | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
@@ -66,7 +76,7 @@ export function FollowUpPanel({ extraction }: { extraction: Extraction }) {
       <h3>Ask a follow-up in the cloud</h3>
       <p className="muted">
         Only a redacted summary is sent, after you approve the privacy receipt.
-        The original page stays here. Try “What if I leave after 6 months?”
+        The original page stays here.
       </p>
       {!online && (
         <div className="status-banner warn">
@@ -75,7 +85,7 @@ export function FollowUpPanel({ extraction }: { extraction: Extraction }) {
         </div>
       )}
       <div className="suggest-row">
-        {SUGGESTIONS.map((s) => (
+        {suggestions.map((s) => (
           <button
             key={s}
             type="button"

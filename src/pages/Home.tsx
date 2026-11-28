@@ -17,7 +17,7 @@ import {
   extractFromUrl,
   initializeOnDevice,
 } from "../firebase/ai";
-import { pretty } from "../lib/redaction";
+import { pretty, scrubTextWithCounts, describeCounts } from "../lib/redaction";
 import { summariseError } from "../lib/promptApi";
 import { useOnline } from "../lib/offline";
 import type { PdfDocument } from "../lib/pdf";
@@ -54,6 +54,8 @@ export function Home() {
   const [event, setEvent] = useState<ProgressEvent | null>(null);
   const [pdf, setPdf] = useState<PdfDocument | null>(null);
   const [saved, setSaved] = useState(false);
+  const [pasted, setPasted] = useState("");
+  const [pasteOpen, setPasteOpen] = useState(false);
   const [recent, setRecent] = useState<WalletDoc[]>([]);
   const [pendingCloud, setPendingCloud] = useState<{
     kind: "image" | "pdf-text" | "pdf-images";
@@ -336,6 +338,7 @@ export function Home() {
                 "Only the redacted text below would be sent. Page images stay in this browser.",
               fileName: file.name,
               pageCount: doc.pageCount,
+              removedOnThisDevice: describeCounts(scrubTextWithCounts(doc.allText).counts),
               redactedText: doc.allRedactedText.slice(0, 8000),
               truncated: doc.allRedactedText.length > 8000,
             },
@@ -502,6 +505,54 @@ export function Home() {
     });
   }
 
+  async function handleText(raw: string) {
+    const trimmed = raw.trim();
+    if (trimmed.length < 80) {
+      setError("Paste at least a few lines of the contract (80+ characters) so there is something to read.");
+      return;
+    }
+    resetView();
+    if (pdf) {
+      revokePdf(pdf);
+      setPdf(null);
+    }
+    if (preview?.startsWith("blob:")) URL.revokeObjectURL(preview);
+    setPreview(null);
+    const { text: redacted, counts } = scrubTextWithCounts(trimmed);
+    const removed = describeCounts(counts);
+    setPreviewCaption(`Pasted text · ${trimmed.length.toLocaleString()} characters`);
+    await onDeviceThenMaybeCloud({
+      fileName: "Pasted contract text",
+      pageCount: 1,
+      runOnDevice: () =>
+        extractFromText(redacted, InferenceMode.ONLY_ON_DEVICE, {
+          onProgress: (e) => {
+            setEvent(e);
+            if (e.stage === "stream") setPartial(e.partial);
+          },
+        }),
+      cloud: {
+        kind: "pdf-text",
+        sendingImage: false,
+        payload: {
+          notice:
+            "Only the redacted text below would be sent. Your original paste stays in this browser.",
+          removedOnThisDevice: removed,
+          redactedText: redacted.slice(0, 8000),
+          truncated: redacted.length > 8000,
+        },
+        description: `Personal-looking details were replaced on this device (${removed}). Approving sends only the redacted text below to Firebase AI Logic in the cloud.`,
+        run: () =>
+          extractFromText(redacted, InferenceMode.ONLY_IN_CLOUD, {
+            onProgress: (e) => {
+              setEvent(e);
+              if (e.stage === "stream") setPartial(e.partial);
+            },
+          }),
+      },
+    });
+  }
+
   async function onUpload(file: File) {
     if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
       await handlePdf(file);
@@ -552,6 +603,31 @@ export function Home() {
 
         <div className="panel">
           <UploadZone onFile={(f) => void onUpload(f)} disabled={busy} />
+          <details className="paste-box" open={pasteOpen} onToggle={(e) => setPasteOpen(e.currentTarget.open)}>
+            <summary>Or paste the contract text</summary>
+            <textarea
+              aria-label="Contract text"
+              placeholder="Paste a clause, a page, or the whole agreement. Names, phone numbers, emails, ID and bank numbers are replaced on this device before anything can leave it."
+              rows={7}
+              value={pasted}
+              onChange={(e) => setPasted(e.target.value)}
+              disabled={busy}
+            />
+            <div className="row" style={{ marginTop: 10, gap: 10, alignItems: "center" }}>
+              <button
+                type="button"
+                onClick={() => void handleText(pasted)}
+                disabled={busy || pasted.trim().length === 0}
+              >
+                Read pasted text
+              </button>
+              <span className="muted">
+                {pasted.trim()
+                  ? `Will remove on this device: ${describeCounts(scrubTextWithCounts(pasted).counts)}`
+                  : "Nothing is sent while you type."}
+              </span>
+            </div>
+          </details>
           <p className="muted" style={{ margin: "18px 0 0" }}>
             Or try a fictional sample — every name and address is invented.
           </p>
@@ -669,6 +745,19 @@ export function Home() {
                   latencyMs={run?.latencyMs ?? 0}
                   mode={run?.mode}
                 />
+                {run?.inferenceSource === "in_cloud" && !run.imageLeftDevice && (
+                  <div className="status-banner info">
+                    This reading used Firebase AI Logic in the cloud, after your
+                    approval. Only the redacted text from the privacy receipt
+                    was sent — no file, no page image.
+                  </div>
+                )}
+                {run?.inferenceSource === "on_device" && (
+                  <div className="status-banner ok">
+                    Read by Gemini Nano on this device. Nothing left this
+                    computer.
+                  </div>
+                )}
                 {run?.imageLeftDevice && (
                   <div className="status-banner warn">
                     This reading used the cloud, so a compressed page image was
